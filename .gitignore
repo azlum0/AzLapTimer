@@ -8,3 +8,6 @@ site
 
 # machine-specific preview launcher
 .claude/launch.json
+
+# full-size original drawings, kept out on purpose (see CLAUDE.md)
+Assets/*.zip

@@ -32,6 +32,7 @@ export const SOURCES: readonly SourceFactory[] = [
 const SCAN_INTERVAL_MS = 1000;
 const QUIET_LIMIT_MS = 3000;
 const STALE_LIMIT_MS = 5000;
+const FROZEN_LIMIT_MS = 60_000;
 
 /** Finds whichever sim is running a session and keeps reading it until it stops. */
 export class SourceManager {
@@ -40,6 +41,9 @@ export class SourceManager {
   private lastSampleAt = 0;
   private lastPulse = NaN;
   private lastPulseAt = 0;
+  private lastReopenAt = 0;
+  /** the pulse each sim stood at when it was let go for not moving, so a scan does not take it straight back */
+  private frozen = new Map<string, number>();
   private warned = new Set<string>();
 
   constructor(
@@ -70,14 +74,26 @@ export class SourceManager {
       return null;
     }
 
+    const { name } = this.active.factory;
     if (pulse !== this.lastPulse) {
       this.lastPulse = pulse;
       this.lastPulseAt = now;
+    } else if (now - this.lastPulseAt > FROZEN_LIMIT_MS) {
+      // another program reading the same sim (simhub, a dash) keeps its memory alive after it exits,
+      // so a reopen succeeds and only the time it has stood still is left to go on
+      this.log(`${name} has not moved for a minute`);
+      this.frozen.set(name, pulse);
+      this.drop();
+      return null;
     } else if (now - this.lastPulseAt > STALE_LIMIT_MS) {
       // a sim that has exited leaves its memory behind for as long as it stays mapped here, and
       // looks the same as one that is paused. letting go and opening it again tells them apart.
-      this.lastPulseAt = now;
-      if (!this.reopen()) return null;
+      if (now - this.lastReopenAt > STALE_LIMIT_MS) {
+        this.lastReopenAt = now;
+        if (!this.reopen()) return null;
+      }
+      // paused, or gone with something else holding its memory: either way nobody is driving
+      if (sample) sample = { ...sample, live: false };
     }
 
     if (sample) this.lastSampleAt = now;
@@ -95,11 +111,14 @@ export class SourceManager {
       try {
         source = factory.open(message => this.warnOnce(message));
         const sample = source?.poll() ?? null;
-        if (source && sample) {
+        const pulse = source?.pulse();
+        if (source && sample && pulse !== this.frozen.get(factory.name)) {
+          this.frozen.delete(factory.name);
           this.active = { factory, source };
           this.lastSampleAt = now;
-          this.lastPulse = source.pulse();
+          this.lastPulse = pulse!;
           this.lastPulseAt = now;
+          this.lastReopenAt = now;
           this.log(`reading ${factory.name}`);
           return sample;
         }

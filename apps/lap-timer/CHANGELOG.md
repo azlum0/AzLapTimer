@@ -1,5 +1,13 @@
 # lap-timer
 
+## 0.16.1
+
+A sim that closes while SimHub or another reader keeps its shared memory open no longer leaves the screen stuck mid-lap: after five still seconds it shows as stopped, and after a minute it is let go so the screen can sleep.
+
+## 0.16.0
+
+Corgi first screen: a cartoon corgi in a GT3 that dozes off track, cruises when level with the reference lap, and drives harder with every tenth gained.
+
 ## 0.15.0
 
 Nebula background: violet, magenta and yellow gas drifting past stars.

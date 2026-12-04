@@ -1,7 +1,7 @@
 {
   "$schema": "https://apps.bridgething.com/schemas/catalog/v1.json",
   "schema": "catalog.v1",
-  "updated_at": "2026-12-03T04:14:44.219Z",
+  "updated_at": "2026-12-04T14:10:27.150Z",
   "repo": {
     "name": "Az Lap Timer",
     "description": "Racelogic-style predictive lap timer for sim racing on the Car Thing.",
@@ -26,6 +26,24 @@
       "homepage": "https://github.com/azlum0/AzLapTimer",
       "source": "https://github.com/azlum0/AzLapTimer",
       "versions": [
+        {
+          "version": "0.17.0",
+          "released_at": "2026-12-04T14:10:27.141Z",
+          "download": {
+            "url": "https://azlum0.github.io/AzLapTimer/r/01a1080d-fc9e-735f-bce1-7edff2669de7/0.17.0.zip",
+            "size": 1755795,
+            "sha256": "7f611579eab8939156067c24c534459033fe54878fb3dd1c3157dea9de42dc52"
+          },
+          "permissions": [],
+          "extension": {
+            "desktop": true,
+            "permissions": [
+              "ffi"
+            ]
+          },
+          "min_libbridgething_version": "0.12.1",
+          "changelog": "A Car Thing that stays powered through a PC restart can lose its USB link for good, leaving \"Waiting for the PC\" until it is unplugged. The lap timer now restarts the Car Thing after two minutes without hearing from the PC, shows a countdown on the waiting screen, and comes straight back into the lap timer. If the PC is really off, the waits between tries grow, up to once an hour."
+        },
         {
           "version": "0.16.1",
           "released_at": "2026-12-03T04:14:44.215Z",

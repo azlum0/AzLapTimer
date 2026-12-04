@@ -644,7 +644,18 @@ export function DisplayScreen({
 }
 
 /** shown in place of the timing screens while there is nothing to time */
-export function Standby({ status, onDemo, onSleep }: { status: Status; onDemo(): void; onSleep(): void }) {
+export function Standby({
+  status,
+  restartIn,
+  onDemo,
+  onSleep,
+}: {
+  status: Status;
+  /** seconds until the Car Thing restarts to get its USB link back, while it is counting */
+  restartIn: number | null;
+  onDemo(): void;
+  onSleep(): void;
+}) {
   const offline = status === 'offline';
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5 px-14 text-center">
@@ -656,6 +667,12 @@ export function Standby({ status, onDemo, onSleep }: { status: Status; onDemo():
           ? 'Plug the Car Thing into the sim PC over USB and open the bridgething desktop app there. The lap timer starts on its own once the two are linked.'
           : 'Linked to the PC. Start iRacing, Le Mans Ultimate, Automobilista 2 or RaceRoom and head out on track.'}
       </div>
+      {offline && restartIn !== null && (
+        <div className="font-mono text-[15px] tracking-[0.08em] text-soft">
+          NO USB LINK. RESTARTING THE CAR THING IN {Math.floor(restartIn / 60)}:
+          {String(restartIn % 60).padStart(2, '0')}
+        </div>
+      )}
       <div className="mt-3 flex gap-3">
         <button
           className="h-14 border border-edge px-8 font-mono text-[17px] tracking-[0.1em] text-near active:bg-neutral-soft"

@@ -27,6 +27,9 @@ into a small programmable display, and it borrows its idea from the Racelogic VB
 - **Sleeps when you are not driving**: after three minutes with no sim running, or at a tap of
   Sleep now on the waiting screen, the screen goes black and the backlight turns right down. A
   touch, a button, the dial, or a sim starting wakes it and puts the brightness back.
+- **Gets its USB link back on its own**: if the Car Thing loses the PC for two minutes, as can
+  happen when it stays powered through a PC restart, it restarts itself and comes back into the
+  lap timer. If the PC is really off, the waits between tries grow, up to once an hour.
 
 ## Screens
 

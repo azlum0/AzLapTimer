@@ -1,5 +1,9 @@
 # lap-timer
 
+## 0.17.0
+
+A Car Thing that stays powered through a PC restart can lose its USB link for good, leaving "Waiting for the PC" until it is unplugged. The lap timer now restarts the Car Thing after two minutes without hearing from the PC, shows a countdown on the waiting screen, and comes straight back into the lap timer. If the PC is really off, the waits between tries grow, up to once an hour.
+
 ## 0.16.1
 
 A sim that closes while SimHub or another reader keeps its shared memory open no longer leaves the screen stuck mid-lap: after five still seconds it shows as stopped, and after a minute it is let go so the screen can sleep.

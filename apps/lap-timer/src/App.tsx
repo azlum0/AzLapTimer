@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Background } from './background';
 import { DeltaScreen, DisplayScreen, LapsScreen, SetupScreen, SpeedScreen, Standby, type OptionsPage } from './screens';
+import { useLinkRestart } from './restart';
 import { backdropInUse, useSettings } from './settings';
 import type { LapRecord, Session } from './shared/protocol';
 import { SleepScreen, useSleep } from './sleep';
@@ -43,6 +44,7 @@ export default function App() {
     feed !== 'demo' && (status === 'offline' || status === 'waiting'),
     telemetry.client,
   );
+  const restartIn = useLinkRestart(telemetry.client, feed === 'desktop' && status === 'offline');
   const sleeping = useRef(asleep);
   sleeping.current = asleep;
 
@@ -90,7 +92,8 @@ export default function App() {
   if (name === 'setup')
     body = <SetupScreen telemetry={telemetry} settings={settings} update={update} onPage={onPage} />;
   else if (name === 'display') body = <DisplayScreen settings={settings} update={update} onPage={onPage} />;
-  else if (!timing) body = <Standby status={status} onDemo={() => setFeed('demo')} onSleep={sleepNow} />;
+  else if (!timing)
+    body = <Standby status={status} restartIn={restartIn} onDemo={() => setFeed('demo')} onSleep={sleepNow} />;
   else {
     const props = { frame, session, settings, flash };
     body =

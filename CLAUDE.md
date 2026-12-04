@@ -13,6 +13,7 @@ apps/lap-timer/
     screens.tsx     every screen and both options pages
     settings.ts     display choices, kept in the device's store
     sleep.tsx       the sleep timer, the backlight dimming, and the black screen
+    restart.ts      restarts the Car Thing when the PC stays silent
     animations.ts   loads the moving backgrounds from Assets/
     background.tsx  runs the chosen background on a canvas
     corgi.tsx       the corgi look's drawings, and which one a delta picks
@@ -96,6 +97,25 @@ Asleep, the backlight is turned down through `client.hardware`, and three things
 - The sleep level is deliberately not zero. If the device comes back up in another app first, a dim screen can still be used and a dark one cannot.
 
 With no device attached (the dev server, `?demo`) there is no backlight to turn down, so the sleep screen draws its mark fainter instead.
+
+## Restarting a stuck link
+
+`src/restart.ts` restarts the Car Thing when nothing has been heard from the PC for two minutes. The user's Car Thing
+sits on a powered hub, so it stays up through a PC restart, and on 2026-12-04 its USB side stopped there: the PC's
+firmware reset it and gave it an address at power-on, then Windows never reached it, and the PC saw nothing on that
+port until the Car Thing was restarted. The device's own logs (`journalctl -b -1`, kept across boots) showed this.
+
+- The link counts as down while nothing is heard from the extension, the same silence that shows "Waiting for the PC".
+  Not `capabilities.available.forward`: with the USB link gone the daemon notices nothing and goes on offering forward
+  (seen in a test: no disconnect logged in seven minutes). A crashed extension also looks like this, and a restart
+  costs little there.
+- The device reopens the app it was showing when it comes back up, so the lap timer returns on its own. The launcher
+  is only shown after a restart if someone switched to it first.
+- A restart cannot help with the PC off or the desktop app closed, so the waits grow (2, 5, 15, 30, then every 60
+  minutes). The count is kept in the device's store across restarts and cleared once the link is seen.
+- `?restart=0.1` scales every wait. To try it on the device, drop the link with
+  `echo "" > /sys/kernel/config/usb_gadget/bridgething/UDC` over ssh, run detached, with a later
+  `echo ff400000.usb > .../UDC` as a fallback in case no restart comes.
 
 ## Sim readers
 

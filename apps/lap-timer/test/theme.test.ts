@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Runtime } from '../extension/core.ts';
 import { NO_THEME, parseTheme, type Outbound } from '../src/shared/protocol.ts';
-import { coloursInUse, smoothStops } from '../src/colours.ts';
+import { coloursInUse, smoothStops, themePalette } from '../src/colours.ts';
 import type { Scheme } from '../src/settings.ts';
 
 describe('parseTheme', () => {
@@ -30,10 +30,10 @@ describe('coloursInUse', () => {
     ledOff: '#17191b',
   };
 
-  test('background takes the middle stop for lines and tints with all of them', () => {
+  test('background takes the middle stop for lines and hands the backgrounds the palette', () => {
     const colours = coloursInUse(classic, 'background', stops);
     expect(colours.accent).toBe('#ff0000');
-    expect(colours.tint).toEqual(stops);
+    expect(colours.palette).toEqual(stops);
     expect([colours.faster, colours.slower]).toEqual([classic.faster, classic.slower]);
   });
 
@@ -52,7 +52,7 @@ describe('coloursInUse', () => {
     const colours = coloursInUse(classic, 'delta', stops);
     expect([colours.faster, colours.slower]).toEqual(['#ff00ff', '#ff8c00']);
     expect(colours.accent).toBeNull();
-    expect(colours.tint).toEqual([]);
+    expect(colours.palette).toEqual([]);
   });
 
   test('one colour cannot tell ahead from behind, so the delta keeps the scheme', () => {
@@ -63,7 +63,7 @@ describe('coloursInUse', () => {
 
   test('no theme, or off, changes nothing', () => {
     for (const colours of [coloursInUse(classic, 'both', []), coloursInUse(classic, 'off', stops)]) {
-      expect(colours).toMatchObject({ faster: classic.faster, slower: classic.slower, accent: null, tint: [] });
+      expect(colours).toMatchObject({ faster: classic.faster, slower: classic.slower, accent: null, palette: [] });
     }
   });
 });
@@ -109,6 +109,23 @@ describe('smoothStops', () => {
 
   test('a theme that does not mirror keeps its order', () => {
     expect(smoothStops(['#800080', '#ff0000', '#ff8c00'])).toEqual(['#800080', '#ff0000', '#ff8c00']);
+  });
+
+  test('the backgrounds get each colour once, in the order it first appears', () => {
+    const wheel = [
+      '#ffffff',
+      '#16588e',
+      '#ffffff',
+      '#16588e',
+      '#e7222e',
+      '#16588e',
+      '#e7222e',
+      '#16588e',
+      '#ffffff',
+      '#16588e',
+      '#ffffff',
+    ];
+    expect(themePalette(wheel)).toEqual(['#ffffff', '#16588e', '#e7222e']);
   });
 
   test('one colour stays one colour', () => {

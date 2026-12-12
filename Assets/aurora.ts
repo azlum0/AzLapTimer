@@ -10,6 +10,7 @@ export interface AnimationData {
   speed: number; // km/h, 0 when not driving
   delta: number | null; // seconds vs reference lap, negative = ahead, null = nothing to compare
   colours: { background: string; text: string; faster: string; slower: string }; // CSS colours
+  theme: readonly string[]; // the wheel theme's colours while it is on the background, else empty
 }
 
 /** width of one ray in pixels; narrower looks finer and costs more */
@@ -43,6 +44,40 @@ const VIOLET: Stop[] = [
   [1, 'rgba(150, 170, 240, 0)'],
 ];
 
+// the wheel theme: while it is on, data.theme holds a few '#rrggbb' colours and this background draws in them
+type Rgb = [number, number, number];
+const hexRgb = (hex: string): Rgb => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const rgba = (c: Rgb, alpha = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${alpha})`;
+/** part of the way to white */
+const paler = (c: Rgb, f: number): Rgb => [c[0] + (255 - c[0]) * f, c[1] + (255 - c[1]) * f, c[2] + (255 - c[2]) * f];
+/** the same hue lit as brightly as it goes, as a wheel's led shows it */
+const lit = (c: Rgb): Rgb => {
+  const top = Math.max(c[0], c[1], c[2], 1);
+  return [(c[0] * 255) / top, (c[1] * 255) / top, (c[2] * 255) / top];
+};
+/** the theme's colour nearest f (0 to 1) along it; never a mix, which between two far colours turns muddy */
+const themeAt = (theme: readonly string[], f: number): Rgb =>
+  hexRgb(theme[Math.round(Math.max(0, Math.min(1, f)) * (theme.length - 1))]);
+
+/** a curtain in the theme: its own colour along the lower edge, fading up into another */
+function themedStops(edge: Rgb, upper: Rgb): Stop[] {
+  return [
+    [0, rgba(upper, 0)],
+    [0.3, rgba(upper, 0.22)],
+    [0.62, rgba(edge, 0.5)],
+    [0.9, rgba(edge, 0.95)],
+    [0.955, rgba(paler(edge, 0.6), 1)],
+    [1, rgba(edge, 0)],
+  ];
+}
+
+/** each curtain's lower edge and upper colour, as places along the theme */
+const THEMED: [edge: number, upper: number][] = [
+  [1, 0],
+  [0.5, 0.5],
+  [0, 1],
+];
+
 interface Curtain {
   stops: Stop[];
   /** how far down the screen the lower edge hangs, as a fraction of the height */
@@ -72,6 +107,7 @@ const starY = new Float32Array(STARS);
 const starGlow = new Float32Array(STARS);
 
 let sprites: HTMLCanvasElement[] | null = null;
+let spritesFor = '';
 let clock = 0;
 let darkFor = '';
 let dark = true;
@@ -88,11 +124,22 @@ function sprite(stops: Stop[]): HTMLCanvasElement {
   return canvas;
 }
 
+function paint(theme: readonly string[]): void {
+  spritesFor = theme.join();
+  sprites = CURTAINS.map((curtain, c) => {
+    if (theme.length === 0) return sprite(curtain.stops);
+    const [edge, upper] = THEMED[c];
+    return sprite(themedStops(lit(themeAt(theme, edge)), lit(themeAt(theme, upper))));
+  });
+}
+
+let ready = false;
+
 function setUp(): void {
-  sprites = CURTAINS.map(curtain => sprite(curtain.stops));
+  ready = true;
   // the same sky every time, so it does not jump when the screen comes back to it
   let seed = 20261005;
-  const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   for (let i = 0; i < STARS; i++) {
     starX[i] = random();
     starY[i] = random() * 0.8;
@@ -111,7 +158,9 @@ function isDark(background: string): boolean {
 }
 
 export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
-  if (!sprites) setUp();
+  if (!ready) setUp();
+  const theme = data.theme ?? [];
+  if (!sprites || theme.join() !== spritesFor) paint(theme);
   const { width: w, height: h, colours } = data;
 
   ctx.fillStyle = colours.background;
@@ -136,7 +185,8 @@ export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
       const u = x / w;
       const along = u * curtain.folds * 6.2832 + travel + curtain.phase;
       // the hanging edge: one broad fold with a smaller, slower one riding on it
-      const edge = h * (curtain.base + curtain.swing * (0.65 * Math.sin(along) + 0.35 * Math.sin(along * 2.3 - t * 0.17 + 1.7)));
+      const edge =
+        h * (curtain.base + curtain.swing * (0.65 * Math.sin(along) + 0.35 * Math.sin(along * 2.3 - t * 0.17 + 1.7)));
       // patches of brightness that wander along the curtain
       const patch = 0.5 + 0.5 * Math.sin(u * 7.1 - t * 0.19 + curtain.phase * 1.9);
       // where the curtain folds back on itself there is more of it to look through

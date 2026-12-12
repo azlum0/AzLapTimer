@@ -11,6 +11,7 @@ export interface AnimationData {
   speed: number; // km/h, 0 when not driving
   delta: number | null; // seconds vs reference lap, negative = ahead, null = nothing to compare
   colours: { background: string; text: string; faster: string; slower: string }; // CSS colours
+  theme: readonly string[]; // the wheel theme's colours while it is on the background, else empty
 }
 
 /** width of one strip of cloth in pixels; narrower looks smoother and costs more */
@@ -32,9 +33,44 @@ function ramp(dark: number[], light: number[]): string[] {
 /** how steeply the band climbs: pixels up for each pixel across */
 const SLOPE = 0.62;
 
-const RED = ramp([34, 0, 4], [196, 8, 20]);
-const YELLOW = ramp([112, 84, 0], [255, 212, 0]);
-const WHITE = ramp([104, 100, 96], [240, 236, 228]);
+// the wheel theme: while it is on, data.theme holds a few '#rrggbb' colours and this background draws in them
+type Rgb = [number, number, number];
+const hexRgb = (hex: string): Rgb => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const rgba = (c: Rgb, alpha = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${alpha})`;
+/** part of the way to white */
+const paler = (c: Rgb, f: number): Rgb => [c[0] + (255 - c[0]) * f, c[1] + (255 - c[1]) * f, c[2] + (255 - c[2]) * f];
+/** the same hue lit as brightly as it goes, as a wheel's led shows it */
+const lit = (c: Rgb): Rgb => {
+  const top = Math.max(c[0], c[1], c[2], 1);
+  return [(c[0] * 255) / top, (c[1] * 255) / top, (c[2] * 255) / top];
+};
+/** the theme's colour nearest f (0 to 1) along it; never a mix, which between two far colours turns muddy */
+const themeAt = (theme: readonly string[], f: number): Rgb =>
+  hexRgb(theme[Math.round(Math.max(0, Math.min(1, f)) * (theme.length - 1))]);
+
+const OWN_RED = ramp([34, 0, 4], [196, 8, 20]);
+const OWN_YELLOW = ramp([112, 84, 0], [255, 212, 0]);
+const OWN_WHITE = ramp([104, 100, 96], [240, 236, 228]);
+let RED = OWN_RED;
+let YELLOW = OWN_YELLOW;
+let WHITE = OWN_WHITE;
+let clothFor: string | null = null;
+
+/** a colour from its shadow to its crest, shaded the way the red cloth is */
+const shaded = (c: Rgb, shadow: number): string[] => ramp([c[0] * shadow, c[1] * shadow, c[2] * shadow], c);
+
+/** the cloth in the theme's first colour, the band in its last, the pinstripe a pale middle */
+function paint(theme: readonly string[]): void {
+  clothFor = theme.join();
+  if (theme.length === 0) {
+    [RED, YELLOW, WHITE] = [OWN_RED, OWN_YELLOW, OWN_WHITE];
+    return;
+  }
+  const cloth = lit(themeAt(theme, 0));
+  RED = shaded([cloth[0] * 0.8, cloth[1] * 0.8, cloth[2] * 0.8], 0.17);
+  YELLOW = shaded(lit(themeAt(theme, 1)), 0.44);
+  WHITE = shaded(paler(lit(themeAt(theme, 0.5)), 0.55), 0.43);
+}
 
 // what each strip of cloth is doing this frame, so the band can follow the red beneath it
 const level = new Uint8Array(400);
@@ -76,6 +112,8 @@ function shadeOver(background: string, w: number, h: number): HTMLCanvasElement 
 
 export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
   const { width: w, height: h, colours } = data;
+  const theme = data.theme ?? [];
+  if (theme.join() !== clothFor) paint(theme);
 
   const pace = Math.min(Math.max(data.speed, 0), 300) / 300;
   wind += data.dt * (1.1 + 2.6 * pace);

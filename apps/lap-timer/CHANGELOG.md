@@ -2,7 +2,7 @@
 
 ## 0.18.1
 
-Backgrounds drawn in lines, such as Silver Teal and Streaks, hold their full frame rate again with the wheel theme on: the recolouring is now done by the screen's compositor, not redrawn on every frame. Unlit Racelogic lamps stay grey instead of taking the theme's colour. A wheel lit in alternating colours now tints the background as a smooth gradient instead of stripes: each colour once, near shades merged, mirrored when the wheel is.
+With the wheel theme on the background, every moving background now draws in your wheel's colours itself, each colour once, instead of having a colour laid over it. A plain background stays plain. Backgrounds hold their full frame rate with the theme on, and unlit Racelogic lamps stay grey instead of taking the theme's colour.
 
 ## 0.18.0
 

@@ -7,8 +7,8 @@ export type WheelTheme = (typeof WHEEL_THEMES)[number];
 export interface Colours extends Scheme {
   /** the theme colour lines and edges take, null for the stylesheet's own */
   accent: string | null;
-  /** the theme as a smooth gradient for the background, empty for its own colours */
-  tint: readonly string[];
+  /** the theme's colours for the moving backgrounds to draw in; empty for their own */
+  palette: readonly string[];
 }
 
 /** closer than this (rgb, 0 to 441) and ahead and behind would be hard to tell apart */
@@ -47,17 +47,25 @@ const isDark = (colour: string) => Math.max(...rgb(colour)) < 128;
 /** closer than this and two theme colours count as one shade in a gradient */
 const SAME_SHADE = 48;
 
+const isMirrored = (stops: readonly string[]) =>
+  stops.length > 2 && stops.every((stop, i) => stop === stops[stops.length - 1 - i]);
+
 /**
- * The theme as a gradient for the screen. A wheel's colours come one per led, often alternating (yellow, red,
- * yellow, red), which laid across the screen makes stripes. So each colour is kept once, in the order it first
- * appears, with near shades merged; a wheel lit the same from both ends gives a gradient that mirrors the same way.
+ * The theme's colours, each once, in the order they first appear, with near shades merged. A wheel's colours come one
+ * per led and often alternate (yellow, red, yellow, red), and a wheel lit the same from both ends repeats itself, so
+ * this is what the moving backgrounds draw in.
  */
-export function smoothStops(stops: readonly string[]): string[] {
-  const mirrored = stops.length > 2 && stops.every((stop, i) => stop === stops[stops.length - 1 - i]);
-  const half = mirrored ? stops.slice(0, Math.ceil(stops.length / 2)) : stops;
+export function themePalette(stops: readonly string[]): string[] {
+  const half = isMirrored(stops) ? stops.slice(0, Math.ceil(stops.length / 2)) : stops;
   const palette: string[] = [];
   for (const stop of half) if (!palette.some(kept => apart(kept, stop) < SAME_SHADE)) palette.push(stop);
-  return mirrored && palette.length > 1 ? [...palette, ...palette.slice(0, -1).reverse()] : palette;
+  return palette;
+}
+
+/** the palette as a gradient across the screen, mirrored when the wheel is */
+export function smoothStops(stops: readonly string[]): string[] {
+  const palette = themePalette(stops);
+  return isMirrored(stops) && palette.length > 1 ? [...palette, ...palette.slice(0, -1).reverse()] : palette;
 }
 
 /** The scheme with the PC's theme put where the setting says. */
@@ -69,7 +77,7 @@ export function coloursInUse(picked: Scheme, wheel: WheelTheme, stops: readonly 
     faster: pair ? (isDark(picked.screen) ? fullBright(pair[0]) : pair[0]) : picked.faster,
     slower: pair ? (isDark(picked.screen) ? fullBright(pair[1]) : pair[1]) : picked.slower,
     accent: onBackground ? stops[Math.floor(stops.length / 2)]! : null,
-    tint: onBackground ? smoothStops(stops) : [],
+    palette: onBackground ? themePalette(stops) : [],
   };
 }
 

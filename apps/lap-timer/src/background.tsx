@@ -10,9 +10,8 @@ const FRAME_MS = 1000 / 30;
 
 /**
  * Runs an animation on a canvas behind the timing screens. The animation is someone else's code,
- * so a frame that throws stops the animation and leaves the timer running. With a tint, a layer over the canvas
- * recolours it, keeping the animation's light and dark, so any background takes the PC's theme. The compositor does
- * that blend; done on the canvas each frame, it held the device to 15 fps behind backgrounds drawn in lines.
+ * so a frame that throws stops the animation and leaves the timer running. With the wheel theme on the background, each
+ * animation is handed the theme's colours and draws in them itself.
  */
 export function Background({ draw, frame, colours }: { draw: Draw; frame: Frame | null; colours: Colours }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -39,7 +38,7 @@ export function Background({ draw, frame, colours }: { draw: Draw; frame: Frame 
         speed: frame?.live ? frame.speed * 3.6 : 0,
         delta: frame?.live ? frame.delta : null,
         colours: { background: colours.screen, text: colours.fg, faster: colours.faster, slower: colours.slower },
-        theme: [...colours.tint],
+        theme: colours.palette,
       };
       last = now;
       try {
@@ -57,19 +56,5 @@ export function Background({ draw, frame, colours }: { draw: Draw; frame: Frame 
     return () => cancelAnimationFrame(request);
   }, [draw]);
 
-  const { tint } = colours;
-  return (
-    <>
-      <canvas ref={canvas} width={WIDTH} height={HEIGHT} className="pointer-events-none absolute inset-0" />
-      {tint.length > 0 && (
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: tint.length === 1 ? tint[0] : `linear-gradient(90deg, ${tint.join(', ')})`,
-            mixBlendMode: 'color',
-          }}
-        />
-      )}
-    </>
-  );
+  return <canvas ref={canvas} width={WIDTH} height={HEIGHT} className="pointer-events-none absolute inset-0" />;
 }

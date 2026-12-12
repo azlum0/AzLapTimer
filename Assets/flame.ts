@@ -10,6 +10,7 @@ export interface AnimationData {
   speed: number; // km/h, 0 when not driving
   delta: number | null; // seconds vs reference lap, negative = ahead, null = nothing to compare
   colours: { background: string; text: string; faster: string; slower: string }; // CSS colours
+  theme: readonly string[]; // the wheel theme's colours while it is on the background, else empty
 }
 
 /** width of one strip of flame in pixels; narrower looks finer and costs more */
@@ -37,6 +38,34 @@ const YELLOW: Stop[] = [
   [0.85, 'rgba(255, 230, 90, 0.85)'],
   [1, 'rgba(255, 240, 140, 0.95)'],
 ];
+
+// the wheel theme: while it is on, data.theme holds a few '#rrggbb' colours and this background draws in them
+type Rgb = [number, number, number];
+const hexRgb = (hex: string): Rgb => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const rgba = (c: Rgb, alpha = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${alpha})`;
+/** part of the way to white */
+const paler = (c: Rgb, f: number): Rgb => [c[0] + (255 - c[0]) * f, c[1] + (255 - c[1]) * f, c[2] + (255 - c[2]) * f];
+/** the same hue lit as brightly as it goes, as a wheel's led shows it */
+const lit = (c: Rgb): Rgb => {
+  const top = Math.max(c[0], c[1], c[2], 1);
+  return [(c[0] * 255) / top, (c[1] * 255) / top, (c[2] * 255) / top];
+};
+/** the theme's colour nearest f (0 to 1) along it; never a mix, which between two far colours turns muddy */
+const themeAt = (theme: readonly string[], f: number): Rgb =>
+  hexRgb(theme[Math.round(Math.max(0, Math.min(1, f)) * (theme.length - 1))]);
+
+/** a layer of flame in one theme colour, paler towards the root */
+function themedStops(c: Rgb): Stop[] {
+  return [
+    [0, rgba(c, 0)],
+    [0.4, rgba(c, 0.4)],
+    [0.8, rgba(paler(c, 0.15), 0.8)],
+    [1, rgba(paler(c, 0.3), 0.95)],
+  ];
+}
+
+/** back to front, each layer's place along the theme */
+const THEMED = [0, 0.5, 1];
 
 interface Layer {
   stops: Stop[];
@@ -66,6 +95,9 @@ const emberRise = new Float32Array(EMBERS);
 const emberSway = new Float32Array(EMBERS);
 
 let sprites: HTMLCanvasElement[] | null = null;
+let spritesFor = '';
+let emberHot = 'rgb(255, 215, 90)';
+let emberCool = 'rgb(255, 110, 30)';
 let clock = 0;
 let darkFor = '';
 let dark = true;
@@ -82,8 +114,19 @@ function sprite(stops: Stop[]): HTMLCanvasElement {
   return canvas;
 }
 
+function paint(theme: readonly string[]): void {
+  spritesFor = theme.join();
+  sprites = LAYERS.map((layer, l) =>
+    theme.length === 0 ? sprite(layer.stops) : sprite(themedStops(lit(themeAt(theme, THEMED[l])))),
+  );
+  emberHot = theme.length === 0 ? 'rgb(255, 215, 90)' : rgba(paler(lit(themeAt(theme, 1)), 0.4));
+  emberCool = theme.length === 0 ? 'rgb(255, 110, 30)' : rgba(lit(themeAt(theme, 0)));
+}
+
+let ready = false;
+
 function setUp(): void {
-  sprites = LAYERS.map(layer => sprite(layer.stops));
+  ready = true;
   for (let i = 0; i < EMBERS; i++) {
     emberX[i] = Math.random();
     emberY[i] = Math.random();
@@ -103,7 +146,9 @@ function isDark(background: string): boolean {
 }
 
 export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
-  if (!sprites) setUp();
+  if (!ready) setUp();
+  const theme = data.theme ?? [];
+  if (!sprites || theme.join() !== spritesFor) paint(theme);
   const { width: w, height: h, colours } = data;
 
   ctx.fillStyle = colours.background;
@@ -115,7 +160,9 @@ export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
   const t = clock;
   const stoke = 0.86 + 0.3 * heat;
 
-  ctx.globalCompositeOperation = isDark(colours.background) ? 'lighter' : 'source-over';
+  // light from neighbouring hues adds up to fire; a theme's far-apart colours would add up to white, so they are laid
+  // over each other instead
+  ctx.globalCompositeOperation = isDark(colours.background) && theme.length === 0 ? 'lighter' : 'source-over';
   for (let l = 0; l < LAYERS.length; l++) {
     const layer = LAYERS[l];
     const image = sprites![l];
@@ -147,7 +194,7 @@ export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
     const x = (emberX[i] + 0.02 * Math.sin(t * 1.3 + emberSway[i] + up * 6)) * w;
     const y = h * (1 - up * 0.82);
     ctx.globalAlpha = 0.85 * (1 - up) * (0.6 + 0.4 * Math.sin(t * 7 + i));
-    ctx.fillStyle = up < 0.45 ? 'rgb(255, 215, 90)' : 'rgb(255, 110, 30)';
+    ctx.fillStyle = up < 0.45 ? emberHot : emberCool;
     ctx.fillRect(x, y, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
   }
 

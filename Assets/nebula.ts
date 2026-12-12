@@ -12,6 +12,7 @@ export interface AnimationData {
   speed: number; // km/h, 0 when not driving
   delta: number | null; // seconds vs reference lap, negative = ahead, null = nothing to compare
   colours: { background: string; text: string; faster: string; slower: string }; // CSS colours
+  theme: readonly string[]; // the wheel theme's colours while it is on the background, else empty
 }
 
 /** the gas is painted this many times smaller and stretched up: it is soft anyway, and far cheaper */
@@ -27,6 +28,20 @@ const INDIGO: Rgb = [58, 30, 168];
 const MAGENTA: Rgb = [244, 20, 150];
 const PINK: Rgb = [255, 60, 176];
 const YELLOW: Rgb = [255, 200, 36];
+
+// the wheel theme: while it is on, data.theme holds a few '#rrggbb' colours and this background draws in them
+const hexRgb = (hex: string): Rgb => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const rgba = (c: Rgb, alpha = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${alpha})`;
+/** part of the way to white */
+const paler = (c: Rgb, f: number): Rgb => [c[0] + (255 - c[0]) * f, c[1] + (255 - c[1]) * f, c[2] + (255 - c[2]) * f];
+/** the same hue lit as brightly as it goes, as a wheel's led shows it */
+const lit = (c: Rgb): Rgb => {
+  const top = Math.max(c[0], c[1], c[2], 1);
+  return [(c[0] * 255) / top, (c[1] * 255) / top, (c[2] * 255) / top];
+};
+/** the theme's colour nearest f (0 to 1) along it; never a mix, which between two far colours turns muddy */
+const themeAt = (theme: readonly string[], f: number): Rgb =>
+  hexRgb(theme[Math.round(Math.max(0, Math.min(1, f)) * (theme.length - 1))]);
 
 const enum Kind {
   Violet,
@@ -64,9 +79,11 @@ const starGlow = new Float32Array(STARS);
 /** nearer stars slide past faster */
 const starDepth = new Float32Array(STARS);
 const BRIGHT = 7;
-const BRIGHT_TINT = ['#fff3c4', '#ffd0ee', '#e2d4ff'];
+const OWN_TINT = ['#fff3c4', '#ffd0ee', '#e2d4ff'];
+let brightTint = OWN_TINT;
 
 let sprites: HTMLCanvasElement[] | null = null;
+let spritesFor: string | null = null;
 let gas: HTMLCanvasElement | null = null;
 let gasCtx: CanvasRenderingContext2D | null = null;
 let clearing: HTMLCanvasElement | null = null;
@@ -136,15 +153,15 @@ function cloud(rgb: Rgb): HTMLCanvasElement {
   return canvas;
 }
 
-/** the hot middle of a cloud: nearly white, falling away through yellow to amber */
-function core(): HTMLCanvasElement {
+/** the hot middle of a cloud: nearly white, falling away through yellow to amber, or through a theme colour */
+function core(tint?: Rgb): HTMLCanvasElement {
   const [canvas, ctx] = blank();
   const mid = SPRITE / 2;
   const fade = ctx.createRadialGradient(mid, mid, 0, mid, mid, mid);
-  fade.addColorStop(0, 'rgba(255, 246, 200, 1)');
-  fade.addColorStop(0.18, 'rgba(255, 218, 84, 0.78)');
-  fade.addColorStop(0.5, 'rgba(255, 170, 40, 0.24)');
-  fade.addColorStop(1, 'rgba(255, 150, 40, 0)');
+  fade.addColorStop(0, tint ? rgba(paler(tint, 0.85)) : 'rgba(255, 246, 200, 1)');
+  fade.addColorStop(0.18, tint ? rgba(paler(tint, 0.4), 0.78) : 'rgba(255, 218, 84, 0.78)');
+  fade.addColorStop(0.5, tint ? rgba(tint, 0.24) : 'rgba(255, 170, 40, 0.24)');
+  fade.addColorStop(1, tint ? rgba(tint, 0) : 'rgba(255, 150, 40, 0)');
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, SPRITE, SPRITE);
   return canvas;
@@ -186,9 +203,34 @@ function add(kind: Kind, x: number, y: number, rx: number, ry: number, turn: num
   });
 }
 
-function setUp(w: number, h: number): void {
-  // in the order of Kind
-  sprites = [cloud(VIOLET), cloud(INDIGO), cloud(MAGENTA), cloud(PINK), cloud(YELLOW), core(), dust()];
+/** the gas in its own colours, or in the theme's: the haze in its first, the filaments its middle, the heart its last */
+function paint(theme: readonly string[]): void {
+  spritesFor = theme.join();
+  if (theme.length === 0) {
+    // in the order of Kind
+    sprites = [cloud(VIOLET), cloud(INDIGO), cloud(MAGENTA), cloud(PINK), cloud(YELLOW), core(), dust()];
+    brightTint = OWN_TINT;
+    return;
+  }
+  const haze = lit(themeAt(theme, 0));
+  const filament = lit(themeAt(theme, 0.5));
+  const heart = lit(themeAt(theme, 1));
+  const deep: Rgb = [haze[0] * 0.62, haze[1] * 0.62, haze[2] * 0.62];
+  sprites = [
+    cloud(haze),
+    cloud(deep),
+    cloud(filament),
+    cloud(paler(filament, 0.25)),
+    cloud(heart),
+    core(heart),
+    dust(),
+  ];
+  brightTint = [haze, filament, heart].map(c => rgba(paler(c, 0.8)));
+}
+
+function setUp(w: number, h: number, theme: readonly string[]): void {
+  // first, so the sky is laid out from the same random numbers as it always was
+  paint(theme);
 
   gas = document.createElement('canvas');
   gas.width = Math.ceil(w / SCALE);
@@ -289,7 +331,9 @@ function isDark(background: string): boolean {
 
 export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
   const { width: w, height: h, colours } = data;
-  if (!sprites) setUp(w, h);
+  const theme = data.theme ?? [];
+  if (!gas) setUp(w, h, theme);
+  else if (theme.join() !== spritesFor) paint(theme);
 
   const pace = Math.min(Math.max(data.speed, 0), 300) / 300;
   churn += data.dt * (1 + 1.4 * pace);
@@ -355,7 +399,7 @@ export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
     x = Math.round(x - 12);
     const y = Math.round(starY[i] * h);
     const twinkle = 0.6 + 0.4 * Math.sin(t * 1.6 + i * 1.9);
-    ctx.fillStyle = BRIGHT_TINT[i % BRIGHT_TINT.length];
+    ctx.fillStyle = brightTint[i % brightTint.length];
     ctx.globalAlpha = 0.3 * twinkle;
     ctx.fillRect(x - 5, y, 12, 2);
     ctx.fillRect(x, y - 5, 2, 12);

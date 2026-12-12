@@ -1,5 +1,9 @@
 # lap-timer
 
+## 0.18.1
+
+With the wheel theme on the background, every moving background now draws in your wheel's colours itself, each colour once, instead of having a colour laid over it. A plain background stays plain. Backgrounds hold their full frame rate with the theme on, and unlit Racelogic lamps stay grey instead of taking the theme's colour.
+
 ## 0.18.0
 
 Wheel theme: with the Az Dashboard SimHub plugin on the PC, the screen can follow the colours on your wheel (from ATSR Hub) or the LED theme picked there. On the Display page, put it on the background and lines, on the delta (the theme's first colour for ahead, the one furthest from it for behind), or on both. Moving backgrounds are recoloured into the theme; a plain one gets a glow from the bottom edge. The PC half now reads one more file, `AzDashboard\theme.json` in your local app data, so the desktop app asks to confirm that.

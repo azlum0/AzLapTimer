@@ -16,10 +16,10 @@ export interface AnimationData {
   /** the colour scheme in use, as css colours */
   colours: { background: string; text: string; faster: string; slower: string };
   /**
-   * the PC's theme as `#rrggbb` stops, first to last, while it is put on the background; empty otherwise. The frame
-   * is recoloured into it after drawing anyway, so a background need not use it.
+   * the PC's theme as a few `#rrggbb` colours, while the wheel theme is on the background; empty otherwise. A
+   * background draws in these in place of its own colours when there are any.
    */
-  theme: string[];
+  theme: readonly string[];
 }
 
 export type Draw = (ctx: CanvasRenderingContext2D, data: AnimationData) => void;

@@ -90,7 +90,41 @@ export interface Session {
   lastDelta: number | null;
 }
 
-export type Outbound = Frame | Session;
+/**
+ * The colours the PC's other sim gear shows: Az Dashboard's LED theme, which is the wheel's own colours from ATSR Hub
+ * or a theme picked there. Sent when it changes and when a screen asks; no stops means none.
+ */
+export interface Theme {
+  t: 'theme';
+  /** `#rrggbb`, laid out as a gradient from first to last */
+  stops: string[];
+  /** the stops are the wheel's, not a picked theme */
+  wheel: boolean;
+}
+
+export const NO_THEME: Theme = { t: 'theme', stops: [], wheel: false };
+
+// a wheel's every led, at most
+const MAX_STOPS = 64;
+
+/** Az Dashboard's theme.json, or no theme for anything else */
+export function parseTheme(text: string | null): Theme {
+  try {
+    const raw: unknown = text ? JSON.parse(text) : null;
+    if (typeof raw !== 'object' || raw === null) return NO_THEME;
+    const { stops, wheel } = raw as { stops?: unknown; wheel?: unknown };
+    if (!Array.isArray(stops) || stops.length === 0 || stops.length > MAX_STOPS) return NO_THEME;
+    if (!stops.every(stop => typeof stop === 'string' && /^#[0-9a-f]{6}$/i.test(stop))) return NO_THEME;
+    return { t: 'theme', stops: stops.map(stop => (stop as string).toLowerCase()), wheel: wheel === true };
+  } catch {
+    return NO_THEME;
+  }
+}
+
+export const sameTheme = (a: Theme, b: Theme): boolean =>
+  a.wheel === b.wheel && a.stops.length === b.stops.length && a.stops.every((stop, i) => stop === b.stops[i]);
+
+export type Outbound = Frame | Session | Theme;
 
 export type Command = { t: 'hello' } | { t: 'ref'; mode: RefMode } | { t: 'clearBest' } | { t: 'resetSession' };
 
@@ -104,5 +138,5 @@ export function isCommand(value: unknown): value is Command {
 export function isOutbound(value: unknown): value is Outbound {
   if (typeof value !== 'object' || value === null) return false;
   const t = (value as { t?: unknown }).t;
-  return t === 'f' || t === 's';
+  return t === 'f' || t === 's' || t === 'theme';
 }

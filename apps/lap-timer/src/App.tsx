@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Background } from './background';
 import { DeltaScreen, DisplayScreen, LapsScreen, SetupScreen, SpeedScreen, Standby, type OptionsPage } from './screens';
 import { useLinkRestart } from './restart';
-import { backdropInUse, useSettings } from './settings';
+import { applyColours, coloursInUse } from './colours';
+import { backdropInUse, SCHEMES, useSettings } from './settings';
 import type { LapRecord, Session } from './shared/protocol';
 import { SleepScreen, useSleep } from './sleep';
 import { useTelemetry } from './telemetry';
@@ -32,10 +33,31 @@ function useLapFlash(session: Session | null, holdMs: number): LapRecord | null 
   return until > 0 ? last : null;
 }
 
+const GLOW_OPACITY = 0.3;
+
+function ThemeGlow({ tint }: { tint: readonly string[] }) {
+  const across = tint.length === 1 ? tint[0] : `linear-gradient(90deg, ${tint.join(', ')})`;
+  return (
+    <div
+      className="pointer-events-none absolute inset-0"
+      style={{
+        background: across,
+        opacity: GLOW_OPACITY,
+        maskImage: 'linear-gradient(to top, black, transparent 70%)',
+      }}
+    />
+  );
+}
+
 export default function App() {
   const telemetry = useTelemetry();
-  const { frame, session, status, feed, setFeed } = telemetry;
+  const { frame, session, theme, status, feed, setFeed } = telemetry;
   const [settings, update] = useSettings(telemetry.client);
+  const colours = useMemo(
+    () => coloursInUse(SCHEMES[settings.scheme], settings.wheelTheme, theme.stops),
+    [settings.scheme, settings.wheelTheme, theme],
+  );
+  useEffect(() => applyColours(colours), [colours]);
   const [screen, setScreen] = useState(0);
   const flash = useLapFlash(session, settings.flashSeconds * 1000);
   const wheelAt = useRef(0);
@@ -91,7 +113,8 @@ export default function App() {
   let body;
   if (name === 'setup')
     body = <SetupScreen telemetry={telemetry} settings={settings} update={update} onPage={onPage} />;
-  else if (name === 'display') body = <DisplayScreen settings={settings} update={update} onPage={onPage} />;
+  else if (name === 'display')
+    body = <DisplayScreen settings={settings} theme={theme} update={update} onPage={onPage} />;
   else if (!timing)
     body = <Standby status={status} restartIn={restartIn} onDemo={() => setFeed('demo')} onSleep={sleepNow} />;
   else {
@@ -112,7 +135,9 @@ export default function App() {
       onPointerDown={wake}
       onClick={() => !options && setScreen(current => (current + 1) % DISPLAY)}>
       {asleep && <SleepScreen onWake={wake} dimmed={dims} />}
-      {backdrop && <Background draw={backdrop.draw} frame={frame} scheme={settings.scheme} />}
+      {backdrop && <Background draw={backdrop.draw} frame={frame} colours={colours} />}
+      {/* with no moving background, the theme rises from the bottom edge as a glow */}
+      {!backdrop && !asleep && !options && colours.tint.length > 0 && <ThemeGlow tint={colours.tint} />}
       {/* positioned, so it paints over the canvas instead of under it */}
       <div className="relative h-full">{body}</div>
       <div className="pointer-events-none absolute top-[7px] right-7 flex items-center gap-[6px]">

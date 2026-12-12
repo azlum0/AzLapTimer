@@ -4,6 +4,7 @@ import type { Reference } from '../src/shared/engine.ts';
 import { isCommand, REF_MODES, type RefMode } from '../src/shared/protocol.ts';
 import { Runtime } from './core.ts';
 import { SOURCES } from './sources/index.ts';
+import { readThemeFile } from './theme.ts';
 import { releaseOwnConsole } from './win32.ts';
 
 const BEST_PREFIX = 'best:';
@@ -58,6 +59,7 @@ defineExtension({
           }
         },
         saveRefMode: mode => void ctx.kv.set(REF_MODE_KEY, mode).catch(failed('save the reference mode')),
+        readTheme: readThemeFile,
       },
       SOURCES,
       stored && REF_MODES.includes(stored) ? stored : 'best',

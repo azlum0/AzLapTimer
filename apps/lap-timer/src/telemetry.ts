@@ -2,7 +2,17 @@ import { BridgethingClient } from '@bridgething/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { daemonUrl } from './daemon';
 import { LapEngine, type Reference } from './shared/engine';
-import { isOutbound, type Command, type Frame, type Outbound, type Session } from './shared/protocol';
+import {
+  isOutbound,
+  NO_THEME,
+  parseTheme,
+  sameTheme,
+  type Command,
+  type Frame,
+  type Outbound,
+  type Session,
+  type Theme,
+} from './shared/protocol';
 import { Simulator } from './shared/simulator';
 
 /** where the numbers come from */
@@ -103,6 +113,25 @@ function demoLink(receive: (message: Outbound) => void): Link {
   };
 }
 
+const THEME_KEY = 'lap-timer.theme';
+
+/**
+ * The last theme the PC sent, so the screen comes up in it before the PC answers and keeps it through demo laps.
+ * `?theme=800080,ff0000,ff8c00` stands in for one, to look at the screens with nothing attached.
+ */
+function initialTheme(): Theme {
+  const asked = new URLSearchParams(window.location.search).get('theme');
+  if (asked !== null)
+    return parseTheme(
+      JSON.stringify({ stops: asked.split(',').map(stop => `#${stop.replace('#', '')}`), wheel: true }),
+    );
+  try {
+    return parseTheme(localStorage.getItem(THEME_KEY));
+  } catch {
+    return NO_THEME;
+  }
+}
+
 function initialFeed(): Feed {
   return new URLSearchParams(window.location.search).has('demo') ? 'demo' : 'desktop';
 }
@@ -112,6 +141,8 @@ export interface Telemetry {
   client: BridgethingClient | null;
   frame: Frame | null;
   session: Session | null;
+  /** the PC's colour theme, empty when it has none */
+  theme: Theme;
   status: Status;
   feed: Feed;
   setFeed(feed: Feed): void;
@@ -125,6 +156,8 @@ export function useTelemetry(): Telemetry {
   const [feed, setFeed] = useState<Feed>(initialFeed);
   const [frame, setFrame] = useState<Frame | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const pinned = useMemo(() => new URLSearchParams(window.location.search).has('theme'), []);
   const [silent, setSilent] = useState(true);
   const link = useRef<Link | null>(null);
   const heardAt = useRef(0);
@@ -139,7 +172,8 @@ export function useTelemetry(): Telemetry {
       heardAt.current = performance.now();
       setSilent(false);
       if (message.t === 'f') setFrame(message);
-      else setSession(message);
+      else if (message.t === 's') setSession(message);
+      else if (!pinned) setTheme(current => (sameTheme(current, message) ? current : message));
     };
     const made =
       feed === 'demo' ? demoLink(receive) : socketUrl ? socketLink(socketUrl, receive) : forwardLink(client!, receive);
@@ -158,10 +192,19 @@ export function useTelemetry(): Telemetry {
       made.close();
       link.current = null;
     };
-  }, [client, feed, socketUrl]);
+  }, [client, feed, socketUrl, pinned]);
+
+  useEffect(() => {
+    if (pinned) return;
+    try {
+      localStorage.setItem(THEME_KEY, JSON.stringify(theme));
+    } catch {
+      // only a head start for the next run
+    }
+  }, [theme, pinned]);
 
   const send = useCallback((command: Command) => link.current?.send(command), []);
 
   const status: Status = silent || !frame ? 'offline' : !frame.sim ? 'waiting' : frame.live ? 'live' : 'parked';
-  return { client, frame, session, status, feed, setFeed, send };
+  return { client, frame, session, theme, status, feed, setFeed, send };
 }

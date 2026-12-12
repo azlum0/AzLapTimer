@@ -1,5 +1,9 @@
 # lap-timer
 
+## 0.18.0
+
+Wheel theme: with the Az Dashboard SimHub plugin on the PC, the screen can follow the colours on your wheel (from ATSR Hub) or the LED theme picked there. On the Display page, put it on the background and lines, on the delta (the theme's first colour for ahead, the one furthest from it for behind), or on both. Moving backgrounds are recoloured into the theme; a plain one gets a glow from the bottom edge. The PC half now reads one more file, `AzDashboard\theme.json` in your local app data, so the desktop app asks to confirm that.
+
 ## 0.17.0
 
 A Car Thing that stays powered through a PC restart can lose its USB link for good, leaving "Waiting for the PC" until it is unplugged. The lap timer now restarts the Car Thing after two minutes without hearing from the PC, shows a countdown on the waiting screen, and comes straight back into the lap timer. If the PC is really off, the waits between tries grow, up to once an hour.

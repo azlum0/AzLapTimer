@@ -14,7 +14,7 @@ import {
   type SchemeId,
   type Settings,
 } from './settings';
-import type { Frame, LapRecord, RefMode, Session } from './shared/protocol';
+import type { Frame, LapRecord, RefMode, Session, Theme } from './shared/protocol';
 import type { Feed, Status, Telemetry } from './telemetry';
 import { Button, Cell, Choice, Digits, Field, Label, LedBar } from './ui';
 
@@ -583,31 +583,66 @@ function Swatch({ id, picked, onPick }: { id: SchemeId; picked: boolean; onPick(
   );
 }
 
+const WHEEL_OPTIONS = [
+  ['off', 'OFF'],
+  ['background', 'BACKGROUND'],
+  ['delta', 'DELTA'],
+  ['both', 'BOTH'],
+] as const;
+
+/** the PC's theme as a strip, or a word for none */
+function ThemeStrip({ theme }: { theme: Theme }) {
+  if (theme.stops.length === 0) return <span className="text-soft">none from PC</span>;
+  const fill = theme.stops.length === 1 ? theme.stops[0] : `linear-gradient(90deg, ${theme.stops.join(', ')})`;
+  return <span className="inline-block h-[10px] w-[64px] rounded-[2px] align-middle" style={{ background: fill }} />;
+}
+
 /** how the timer looks */
 export function DisplayScreen({
   settings,
+  theme,
   update,
   onPage,
 }: {
   settings: Settings;
+  theme: Theme;
   update(change: Partial<Settings>): void;
   onPage(page: OptionsPage): void;
 }) {
   return (
     <div className="flex h-full flex-col gap-[14px] px-7 pt-4 pb-5">
       <Pages page="display" onPage={onPage} />
-      <Field
-        label={
-          <>
-            Colours <span className="text-off-white">{SCHEMES[settings.scheme].label}</span>
-          </>
-        }>
-        <div className="grid grid-cols-6 gap-2">
-          {(Object.keys(SCHEMES) as SchemeId[]).map(id => (
-            <Swatch key={id} id={id} picked={id === settings.scheme} onPick={() => update({ scheme: id })} />
-          ))}
-        </div>
-      </Field>
+      <div className="flex gap-6">
+        <Field
+          className="flex-1"
+          label={
+            <>
+              Colours <span className="text-off-white">{SCHEMES[settings.scheme].label}</span>
+            </>
+          }>
+          <div className="grid grid-cols-6 gap-2">
+            {(Object.keys(SCHEMES) as SchemeId[]).map(id => (
+              <Swatch key={id} id={id} picked={id === settings.scheme} onPick={() => update({ scheme: id })} />
+            ))}
+          </div>
+        </Field>
+        <Field
+          className="w-[268px]"
+          label={
+            <>
+              {theme.wheel ? 'Wheel theme' : 'PC theme'} <ThemeStrip theme={theme} />
+            </>
+          }>
+          {/* the delta needs two colours, one for ahead and one for behind */}
+          <Choice
+            className="h-[50px]"
+            columns={2}
+            options={WHEEL_OPTIONS}
+            value={settings.wheelTheme}
+            onPick={wheelTheme => update({ wheelTheme })}
+          />
+        </Field>
+      </div>
       <div className="flex gap-6">
         <Field className="flex-[4]" label="First screen">
           <Choice

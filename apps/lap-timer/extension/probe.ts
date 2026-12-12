@@ -11,6 +11,7 @@ import { Simulator } from '../src/shared/simulator.ts';
 import { Runtime } from './core.ts';
 import { SOURCES } from './sources/index.ts';
 import type { SourceFactory } from './sources/types.ts';
+import { readThemeFile } from './theme.ts';
 
 const PORT = 8765;
 
@@ -51,6 +52,7 @@ const runtime = new Runtime(
     log: message => console.log(`[lap-timer] ${message}`),
     emit(message: Outbound) {
       if (message.t === 'f') latest = message;
+      else if (message.t === 'theme') console.log(`[lap-timer] theme ${message.stops.join(' ') || 'none'}`);
       else
         console.log(
           `[lap-timer] ${message.track || 'no track'} / ${message.car || 'no car'}: ${message.laps.length} laps`,
@@ -62,6 +64,7 @@ const runtime = new Runtime(
     loadBest: key => bests.get(key) ?? null,
     saveBest: (key, best) => void (best ? bests.set(key, best) : bests.delete(key)),
     saveRefMode() {},
+    readTheme: readThemeFile,
   },
   Deno.args.includes('--demo') ? [demo()] : SOURCES,
 );

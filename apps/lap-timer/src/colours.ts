@@ -7,7 +7,7 @@ export type WheelTheme = (typeof WHEEL_THEMES)[number];
 export interface Colours extends Scheme {
   /** the theme colour lines and edges take, null for the stylesheet's own */
   accent: string | null;
-  /** the theme stops the background is drawn in, empty for its own colours */
+  /** the theme as a smooth gradient for the background, empty for its own colours */
   tint: readonly string[];
 }
 
@@ -44,6 +44,22 @@ export function fullBright(colour: string): string {
 
 const isDark = (colour: string) => Math.max(...rgb(colour)) < 128;
 
+/** closer than this and two theme colours count as one shade in a gradient */
+const SAME_SHADE = 48;
+
+/**
+ * The theme as a gradient for the screen. A wheel's colours come one per led, often alternating (yellow, red,
+ * yellow, red), which laid across the screen makes stripes. So each colour is kept once, in the order it first
+ * appears, with near shades merged; a wheel lit the same from both ends gives a gradient that mirrors the same way.
+ */
+export function smoothStops(stops: readonly string[]): string[] {
+  const mirrored = stops.length > 2 && stops.every((stop, i) => stop === stops[stops.length - 1 - i]);
+  const half = mirrored ? stops.slice(0, Math.ceil(stops.length / 2)) : stops;
+  const palette: string[] = [];
+  for (const stop of half) if (!palette.some(kept => apart(kept, stop) < SAME_SHADE)) palette.push(stop);
+  return mirrored && palette.length > 1 ? [...palette, ...palette.slice(0, -1).reverse()] : palette;
+}
+
 /** The scheme with the PC's theme put where the setting says. */
 export function coloursInUse(picked: Scheme, wheel: WheelTheme, stops: readonly string[]): Colours {
   const onBackground = stops.length > 0 && (wheel === 'background' || wheel === 'both');
@@ -53,7 +69,7 @@ export function coloursInUse(picked: Scheme, wheel: WheelTheme, stops: readonly 
     faster: pair ? (isDark(picked.screen) ? fullBright(pair[0]) : pair[0]) : picked.faster,
     slower: pair ? (isDark(picked.screen) ? fullBright(pair[1]) : pair[1]) : picked.slower,
     accent: onBackground ? stops[Math.floor(stops.length / 2)]! : null,
-    tint: onBackground ? stops : [],
+    tint: onBackground ? smoothStops(stops) : [],
   };
 }
 

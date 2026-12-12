@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { delta, lapTime, rlDelta, rlLapTime, speed, tone, unitLabel } from './format';
 import { ANIMATIONS } from './animations';
+import { smoothStops } from './colours';
 import { Corgi } from './corgi';
 import {
   backdropInUse,
@@ -593,7 +594,8 @@ const WHEEL_OPTIONS = [
 /** the PC's theme as a strip, or a word for none */
 function ThemeStrip({ theme }: { theme: Theme }) {
   if (theme.stops.length === 0) return <span className="text-soft">none from PC</span>;
-  const fill = theme.stops.length === 1 ? theme.stops[0] : `linear-gradient(90deg, ${theme.stops.join(', ')})`;
+  const stops = smoothStops(theme.stops);
+  const fill = stops.length === 1 ? stops[0] : `linear-gradient(90deg, ${stops.join(', ')})`;
   return <span className="inline-block h-[10px] w-[64px] rounded-[2px] align-middle" style={{ background: fill }} />;
 }
 

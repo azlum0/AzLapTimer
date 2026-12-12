@@ -152,6 +152,8 @@ the background and lines, the delta, or both, as the Display page's Wheel theme 
   only when the user confirms them at install or update, so `deploy` alone cannot add one.
 - Moving backgrounds are recoloured by a `mix-blend-mode: color` layer over the canvas. The same blend drawn on the
   canvas each frame held the device to 15 fps behind backgrounds drawn in lines (Silver Teal, Streaks).
+- The background, its glow and the Display page's strip use `smoothStops`: a wheel's colours come one per led and
+  often alternate, which laid across the screen as they are makes stripes.
 - Unlit lamps use `lamp-off`, not `edge`: the theme colours lines and edges, and an unlit lamp in a colour looks lit.
 - `?theme=800080,ff0000,ff8c00` stands in for a theme in the browser.
 

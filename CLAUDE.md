@@ -139,6 +139,19 @@ half a second up. A drawing stays until the delta is clearly into the next, so i
   1.5 MB each and are not in the repo; a replacement set needs resizing the same way before it goes in.
 - The drawings are not registered with each other, so a change is a quick fade and not a frame of animation.
 
+## The wheel theme
+
+The user's AzDashboards SimHub plugin (`E:\AzDashboards`, `docs/leds.md`) writes the LED theme it shows, usually the
+wheel's own colours from ATSR Hub, to `%LOCALAPPDATA%\AzDashboard\theme.json`. Only SimHub can see the wheel's colours,
+hence the file. `extension/theme.ts` reads it every two seconds and sends a `Theme` message; `src/colours.ts` puts it on
+the background and lines, the delta, or both, as the Display page's Wheel theme says.
+
+- The wheel is lit symmetrically, so the theme starts and ends on the same colour. The delta takes the first stop for
+  ahead and the stop furthest from it for behind, never the last.
+- Reading the file needs the manifest's `env` and `read` permissions. The desktop app grants an extension's permissions
+  only when the user confirms them at install or update, so `deploy` alone cannot add one.
+- `?theme=800080,ff0000,ff8c00` stands in for a theme in the browser.
+
 ## Versions and publishing
 
 - `apps/lap-timer/public/manifest.json` holds the app's `id`. Never change it: the device keys the install and its stored settings on it.

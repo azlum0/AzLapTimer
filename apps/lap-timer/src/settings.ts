@@ -1,6 +1,7 @@
 import type { BridgethingClient } from '@bridgething/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ANIMATIONS, type Animation } from './animations';
+import { WHEEL_THEMES, type WheelTheme } from './colours';
 import type { Units } from './format';
 
 export interface Scheme {
@@ -68,6 +69,7 @@ export interface Settings {
   ledStep: (typeof LED_STEPS)[number];
   /** how long a finished lap stays on screen */
   flashSeconds: (typeof FLASH_SECONDS)[number];
+  wheelTheme: WheelTheme;
 }
 
 export const DEFAULTS: Settings = {
@@ -78,6 +80,8 @@ export const DEFAULTS: Settings = {
   backdrop: PLAIN,
   ledStep: 1,
   flashSeconds: 6,
+  // does nothing until a PC with Az Dashboard sends a theme
+  wheelTheme: 'background',
 };
 
 const KEY = 'settings';
@@ -103,6 +107,7 @@ export function parseSettings(text: string | null | undefined): Settings {
     backdrop: raw.backdrop === 'animated' ? 'streaks' : typeof raw.backdrop === 'string' ? raw.backdrop : PLAIN,
     ledStep: oneOf(raw.ledStep, LED_STEPS, DEFAULTS.ledStep),
     flashSeconds: oneOf(raw.flashSeconds, FLASH_SECONDS, DEFAULTS.flashSeconds),
+    wheelTheme: oneOf(raw.wheelTheme, WHEEL_THEMES, DEFAULTS.wheelTheme),
   };
 }
 
@@ -122,19 +127,6 @@ function readLocal(): Settings {
   } catch {
     return DEFAULTS;
   }
-}
-
-/** every other colour in the theme is mixed from these, so setting them on the root recolours the lot */
-export function applyScheme(id: SchemeId): void {
-  const picked = SCHEMES[id];
-  const root = document.documentElement.style;
-  root.setProperty('--color-screen', picked.screen);
-  root.setProperty('--color-bg', picked.screen);
-  root.setProperty('--color-fg', picked.fg);
-  root.setProperty('--color-off-white', picked.fg);
-  root.setProperty('--color-faster', picked.faster);
-  root.setProperty('--color-slower', picked.slower);
-  root.setProperty('--color-led-off', picked.ledOff);
 }
 
 /**
@@ -165,8 +157,6 @@ export function useSettings(client: BridgethingClient | null): [Settings, (chang
       off();
     };
   }, [client]);
-
-  useEffect(() => applyScheme(settings.scheme), [settings.scheme]);
 
   const update = useCallback(
     (change: Partial<Settings>) => {

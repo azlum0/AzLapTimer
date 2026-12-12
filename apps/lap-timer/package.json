@@ -2,7 +2,7 @@
   "name": "lap-timer",
   "private": true,
   "license": "MIT",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,7 @@
     "share": "bun scripts/share.ts",
     "update": "bunx @bridgething/updater",
     "test": "bun test",
-    "probe": "deno run --allow-ffi --allow-net=127.0.0.1:8765 extension/probe.ts",
+    "probe": "deno run --allow-ffi --allow-net=127.0.0.1:8765 --allow-env=LOCALAPPDATA --allow-read extension/probe.ts",
     "deploy": "bun scripts/deploy.ts"
   },
   "dependencies": {

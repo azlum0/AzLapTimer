@@ -1,0 +1,99 @@
+import { describe, expect, test } from 'bun:test';
+import { Runtime } from '../extension/core.ts';
+import { NO_THEME, parseTheme, type Outbound } from '../src/shared/protocol.ts';
+import { coloursInUse } from '../src/colours.ts';
+import type { Scheme } from '../src/settings.ts';
+
+describe('parseTheme', () => {
+  test("reads Az Dashboard's file", () => {
+    expect(parseTheme('{"stops":["#800080","#FF0000","#FF8C00"],"wheel":true}')).toEqual({
+      t: 'theme',
+      stops: ['#800080', '#ff0000', '#ff8c00'],
+      wheel: true,
+    });
+  });
+
+  test('anything else is no theme', () => {
+    for (const text of [null, '', 'nope', '{}', '{"stops":[]}', '{"stops":["red"]}', '{"stops":["#12345"]}', '[1]'])
+      expect(parseTheme(text)).toEqual(NO_THEME);
+  });
+});
+
+describe('coloursInUse', () => {
+  const stops = ['#800080', '#ff0000', '#ff8c00'];
+  const classic: Scheme = {
+    label: 'Classic',
+    screen: '#060809',
+    fg: '#efefef',
+    faster: '#2fe36d',
+    slower: '#ff4136',
+    ledOff: '#17191b',
+  };
+
+  test('background takes the middle stop for lines and tints with all of them', () => {
+    const colours = coloursInUse(classic, 'background', stops);
+    expect(colours.accent).toBe('#ff0000');
+    expect(colours.tint).toEqual(stops);
+    expect([colours.faster, colours.slower]).toEqual([classic.faster, classic.slower]);
+  });
+
+  test('a wheel lit the same both ends gets the colour furthest from its first for behind', () => {
+    const wheel = ['#800080', '#aa0055', '#ff0000', '#ff8c00', '#ff7400', '#ff0000', '#aa0055', '#800080'];
+    const colours = coloursInUse(classic, 'delta', wheel);
+    expect([colours.faster, colours.slower]).toEqual(['#ff00ff', '#ff8c00']);
+  });
+
+  test('colours too close together leave the delta alone', () => {
+    const colours = coloursInUse(classic, 'delta', ['#ff0000', '#ee1010']);
+    expect([colours.faster, colours.slower]).toEqual([classic.faster, classic.slower]);
+  });
+
+  test('delta takes the first for ahead and the furthest from it for behind', () => {
+    const colours = coloursInUse(classic, 'delta', stops);
+    expect([colours.faster, colours.slower]).toEqual(['#ff00ff', '#ff8c00']);
+    expect(colours.accent).toBeNull();
+    expect(colours.tint).toEqual([]);
+  });
+
+  test('one colour cannot tell ahead from behind, so the delta keeps the scheme', () => {
+    const colours = coloursInUse(classic, 'both', ['#ff0000']);
+    expect([colours.faster, colours.slower]).toEqual([classic.faster, classic.slower]);
+    expect(colours.accent).toBe('#ff0000');
+  });
+
+  test('no theme, or off, changes nothing', () => {
+    for (const colours of [coloursInUse(classic, 'both', []), coloursInUse(classic, 'off', stops)]) {
+      expect(colours).toMatchObject({ faster: classic.faster, slower: classic.slower, accent: null, tint: [] });
+    }
+  });
+});
+
+describe('Runtime', () => {
+  test('sends the theme when it changes and to a screen saying hello', async () => {
+    let file: string | null = null;
+    const sent: Outbound[] = [];
+    const runtime = new Runtime(
+      {
+        log() {},
+        emit: message => void sent.push(message),
+        watched: () => true,
+        loadBest: () => null,
+        saveBest() {},
+        saveRefMode() {},
+        readTheme: () => file,
+      },
+      [],
+    );
+    const themes = () => sent.filter(message => message.t === 'theme');
+
+    file = '{"stops":["#16d5e5","#1e6bff"],"wheel":false}';
+    runtime.start();
+    await Bun.sleep(50);
+    expect(themes()).toEqual([{ t: 'theme', stops: ['#16d5e5', '#1e6bff'], wheel: false }]);
+
+    const replies: Outbound[] = [];
+    runtime.command({ t: 'hello' }, message => void replies.push(message));
+    runtime.stop();
+    expect(replies.filter(message => message.t === 'theme')).toEqual(themes());
+  });
+});

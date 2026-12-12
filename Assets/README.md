@@ -19,6 +19,7 @@ export interface AnimationData {
   speed: number; // km/h, 0 when not driving
   delta: number | null; // seconds vs reference lap, negative = ahead, null = nothing to compare
   colours: { background: string; text: string; faster: string; slower: string }; // CSS colours
+  theme: string[]; // the PC's theme, '#rrggbb' stops left to right, while it is on the background; else empty
 }
 
 export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
@@ -28,6 +29,9 @@ export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
 
 `draw` is called about thirty times a second. Anything it needs to remember between frames lives
 in variables at the top of the file. If it throws, the background stops and the timer carries on.
+
+While the Display page's **Wheel theme** is on the background, each frame is recoloured into the PC's theme after
+`draw` returns, keeping its light and dark. A background can use `theme` to do better than that, or ignore it.
 
 These files are bundled into the app but not type-checked with it, so one written by a chat model
 does not have to satisfy the app's stricter rules.
@@ -49,6 +53,7 @@ export interface AnimationData {
   speed: number;   // km/h, 0 when not driving
   delta: number | null; // seconds vs reference lap, negative = ahead, null = nothing to compare
   colours: { background: string; text: string; faster: string; slower: string }; // CSS colours
+  theme: string[]; // the PC's theme, '#rrggbb' stops left to right, while it is on the background; else empty
 }
 
 export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void

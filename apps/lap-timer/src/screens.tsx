@@ -172,7 +172,7 @@ function RlLeds({ value, perLed, plain }: { value: number | null; perLed: number
           : left
             ? 'bg-slower shadow-[0_0_18px_var(--color-slower)]'
             : 'bg-faster shadow-[0_0_18px_var(--color-faster)]';
-        return <div key={i} className={`h-[26px] w-[26px] rounded-full ${on ? colour : 'bg-edge'}`} />;
+        return <div key={i} className={`h-[26px] w-[26px] rounded-full ${on ? colour : 'bg-lamp-off'}`} />;
       })}
     </div>
   );

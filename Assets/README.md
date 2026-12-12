@@ -30,8 +30,8 @@ export function draw(ctx: CanvasRenderingContext2D, data: AnimationData): void {
 `draw` is called about thirty times a second. Anything it needs to remember between frames lives
 in variables at the top of the file. If it throws, the background stops and the timer carries on.
 
-While the Display page's **Wheel theme** is on the background, each frame is recoloured into the PC's theme after
-`draw` returns, keeping its light and dark. A background can use `theme` to do better than that, or ignore it.
+While the Display page's **Wheel theme** is on the background, a layer over the canvas recolours every frame into the
+PC's theme, keeping its light and dark. A background can use `theme` to do better than that, or ignore it.
 
 These files are bundled into the app but not type-checked with it, so one written by a chat model
 does not have to satisfy the app's stricter rules.

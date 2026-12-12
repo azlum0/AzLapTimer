@@ -34,6 +34,8 @@
   --color-rule: color-mix(in srgb, var(--color-fg) 10%, transparent);
   --color-rule-strong: color-mix(in srgb, var(--color-fg) 15%, transparent);
   --color-edge: color-mix(in srgb, var(--color-fg) 25%, transparent);
+  /* an unlit lamp: the edge's grey, kept out of the wheel theme so it never looks lit */
+  --color-lamp-off: color-mix(in srgb, var(--color-fg) 25%, transparent);
   --color-dim: color-mix(in srgb, var(--color-fg) 35%, transparent);
   --color-soft: color-mix(in srgb, var(--color-fg) 55%, transparent);
   --color-near: color-mix(in srgb, var(--color-fg) 80%, transparent);

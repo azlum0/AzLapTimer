@@ -91,10 +91,15 @@ describe('Runtime', () => {
     await Bun.sleep(50);
     expect(themes()).toEqual([{ t: 'theme', stops: ['#16d5e5', '#1e6bff'], wheel: false }]);
 
+    // a change in the file reaches the screen within about half a second
+    file = '{"stops":["#ff0000","#ffc906"],"wheel":true}';
+    await Bun.sleep(650);
+    expect(themes().at(-1)).toEqual({ t: 'theme', stops: ['#ff0000', '#ffc906'], wheel: true });
+
     const replies: Outbound[] = [];
     runtime.command({ t: 'hello' }, message => void replies.push(message));
     runtime.stop();
-    expect(replies.filter(message => message.t === 'theme')).toEqual(themes());
+    expect(replies.filter(message => message.t === 'theme')).toEqual([themes().at(-1)]);
   });
 });
 

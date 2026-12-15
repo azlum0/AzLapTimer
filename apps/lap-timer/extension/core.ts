@@ -15,7 +15,7 @@ const POLL_MS = 16;
 const LIVE_FRAME_MS = 33;
 const IDLE_FRAME_MS = 1000;
 const GONE_AFTER_MS = 3000;
-const THEME_EVERY_MS = 2000;
+const THEME_EVERY_MS = 500;
 
 export interface RuntimeHost {
   log: Log;

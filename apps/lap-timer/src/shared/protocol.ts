@@ -124,7 +124,28 @@ export function parseTheme(text: string | null): Theme {
 export const sameTheme = (a: Theme, b: Theme): boolean =>
   a.wheel === b.wheel && a.stops.length === b.stops.length && a.stops.every((stop, i) => stop === b.stops[i]);
 
-export type Outbound = Frame | Session | Theme;
+/** Az Dashboard's LEDs going to sleep or waking, sent once as it happens, for the screen to do the same */
+export interface LedTurn {
+  t: 'leds';
+  asleep: boolean;
+}
+
+/** the latest turn in Az Dashboard's theme.json, `at` in ms by its stamp; null for a file from before it said */
+export function lastLedTurn(text: string | null): { asleep: boolean; stamp: string; at: number } | null {
+  try {
+    const raw: unknown = text ? JSON.parse(text) : null;
+    if (typeof raw !== 'object' || raw === null) return null;
+    const { asleep, sleptAt, wokeAt } = raw as { asleep?: unknown; sleptAt?: unknown; wokeAt?: unknown };
+    if (typeof asleep !== 'boolean') return null;
+    const stamp = asleep ? sleptAt : wokeAt;
+    const at = typeof stamp === 'string' ? Date.parse(stamp) : NaN;
+    return Number.isFinite(at) ? { asleep, stamp: stamp as string, at } : null;
+  } catch {
+    return null;
+  }
+}
+
+export type Outbound = Frame | Session | Theme | LedTurn;
 
 export type Command = { t: 'hello' } | { t: 'ref'; mode: RefMode } | { t: 'clearBest' } | { t: 'resetSession' };
 
@@ -138,5 +159,5 @@ export function isCommand(value: unknown): value is Command {
 export function isOutbound(value: unknown): value is Outbound {
   if (typeof value !== 'object' || value === null) return false;
   const t = (value as { t?: unknown }).t;
-  return t === 'f' || t === 's' || t === 'theme';
+  return t === 'f' || t === 's' || t === 'theme' || t === 'leds';
 }

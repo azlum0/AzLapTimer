@@ -53,6 +53,7 @@ const runtime = new Runtime(
     emit(message: Outbound) {
       if (message.t === 'f') latest = message;
       else if (message.t === 'theme') console.log(`[lap-timer] theme ${message.stops.join(' ') || 'none'}`);
+      else if (message.t === 'leds') console.log(`[lap-timer] leds ${message.asleep ? 'asleep' : 'awake'}`);
       else
         console.log(
           `[lap-timer] ${message.track || 'no track'} / ${message.car || 'no car'}: ${message.laps.length} laps`,

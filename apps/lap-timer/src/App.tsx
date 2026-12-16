@@ -45,10 +45,11 @@ export default function App() {
   const [screen, setScreen] = useState(0);
   const flash = useLapFlash(session, settings.flashSeconds * 1000);
   const wheelAt = useRef(0);
-  // nothing to show while no sim is feeding it, so after a while the screen goes dark until one does
+  // nothing to show while no sim is feeding it, so after a while, or when the PC's LEDs go dark, the screen does too
   const { asleep, wake, sleepNow, dims } = useSleep(
     feed !== 'demo' && (status === 'offline' || status === 'waiting'),
     telemetry.client,
+    telemetry.leds,
   );
   const restartIn = useLinkRestart(telemetry.client, feed === 'desktop' && status === 'offline');
   const sleeping = useRef(asleep);

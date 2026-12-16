@@ -1,5 +1,9 @@
 # lap-timer
 
+## 0.19.0
+
+With the Az Dashboard SimHub plugin on the PC, the screen now goes to sleep when Az Dashboard's LEDs do, and wakes when they wake. A sleep is only followed while no sim is running and no demo laps are on, as before, and one that happened while the screen was showing something else is left to the usual three minute timer. Needs Az Dashboard with LED sleep in its theme.json.
+
 ## 0.18.2
 
 The lap timer picks up a new wheel theme within half a second, instead of up to two seconds.

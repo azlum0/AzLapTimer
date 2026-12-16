@@ -26,7 +26,8 @@ into a small programmable display, and it borrows its idea from the Racelogic VB
   cruises when you are level with the reference lap, and lights the exhaust as you pull ahead.
 - **Sleeps when you are not driving**: after three minutes with no sim running, or at a tap of
   Sleep now on the waiting screen, the screen goes black and the backlight turns right down. A
-  touch, a button, the dial, or a sim starting wakes it and puts the brightness back.
+  touch, a button, the dial, or a sim starting wakes it and puts the brightness back. With the Az
+  Dashboard SimHub plugin on the PC, it also sleeps and wakes with Az Dashboard's LEDs.
 - **Gets its USB link back on its own**: if the Car Thing loses the PC for two minutes, as can
   happen when it stays powered through a PC restart, it restarts itself and comes back into the
   lap timer. If the PC is really off, the waits between tries grow, up to once an hour.

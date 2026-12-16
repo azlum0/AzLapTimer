@@ -1,5 +1,6 @@
 import type { BridgethingClient, BrightnessMode } from '@bridgething/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { LedTurn } from './shared/protocol';
 
 const SLEEP_AFTER_SECONDS = 180;
 /** the backlight while asleep, 0 to 1: low enough to lose the glow, not so low the screen is lost with it */
@@ -97,14 +98,17 @@ export interface Sleep {
 }
 
 /**
- * Goes to sleep once `idle` has held for the whole wait with nobody touching the device, or at
- * once when asked. Sleep ends on a touch, and whenever `idle` stops being true.
+ * Goes to sleep once `idle` has held for the whole wait with nobody touching the device, at once
+ * when asked, or when Az Dashboard's LEDs go to sleep while idle. Sleep ends on a touch, when the
+ * LEDs wake, and whenever `idle` stops being true.
  */
-export function useSleep(idle: boolean, client: BridgethingClient | null): Sleep {
+export function useSleep(idle: boolean, client: BridgethingClient | null, leds: LedTurn | null): Sleep {
   const [asleep, setAsleep] = useState(false);
   const [touched, setTouched] = useState(0);
   const backlight = useRef<SleepBacklight | null>(null);
   if (client && !backlight.current) backlight.current = new SleepBacklight(client);
+  const idleNow = useRef(idle);
+  idleNow.current = idle;
 
   useEffect(() => {
     setAsleep(false);
@@ -112,6 +116,13 @@ export function useSleep(idle: boolean, client: BridgethingClient | null): Sleep
     const timer = setTimeout(() => setAsleep(true), sleepAfterMs());
     return () => clearTimeout(timer);
   }, [idle, touched]);
+
+  // only on a new turn: with idle among the deps, leaving demo laps would follow a sleep heard before them
+  useEffect(() => {
+    if (!leds) return;
+    if (!leds.asleep) setTouched(count => count + 1);
+    else if (idleNow.current) setAsleep(true);
+  }, [leds]);
 
   useEffect(() => {
     if (!client) return;

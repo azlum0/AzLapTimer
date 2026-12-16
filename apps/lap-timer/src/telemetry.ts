@@ -9,6 +9,7 @@ import {
   sameTheme,
   type Command,
   type Frame,
+  type LedTurn,
   type Outbound,
   type Session,
   type Theme,
@@ -48,6 +49,9 @@ function socketLink(url: string, receive: (message: Outbound) => void): Link {
   let closed = false;
   const open = () => {
     socket = new WebSocket(url);
+    // the frames that follow would keep the page from asking again, so ask as soon as it can be heard, as the
+    // extension greets a device that comes up
+    socket.onopen = () => socket?.send(JSON.stringify({ t: 'hello' } satisfies Command));
     socket.onmessage = event => {
       try {
         const message: unknown = JSON.parse(String(event.data));
@@ -143,6 +147,8 @@ export interface Telemetry {
   session: Session | null;
   /** the PC's colour theme, empty when it has none */
   theme: Theme;
+  /** the latest turn of Az Dashboard's LEDs, a new object for each, null until one comes */
+  leds: LedTurn | null;
   status: Status;
   feed: Feed;
   setFeed(feed: Feed): void;
@@ -157,6 +163,7 @@ export function useTelemetry(): Telemetry {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [leds, setLeds] = useState<LedTurn | null>(null);
   const pinned = useMemo(() => new URLSearchParams(window.location.search).has('theme'), []);
   const [silent, setSilent] = useState(true);
   const link = useRef<Link | null>(null);
@@ -173,6 +180,7 @@ export function useTelemetry(): Telemetry {
       setSilent(false);
       if (message.t === 'f') setFrame(message);
       else if (message.t === 's') setSession(message);
+      else if (message.t === 'leds') setLeds(message);
       else if (!pinned) setTheme(current => (sameTheme(current, message) ? current : message));
     };
     const made =
@@ -206,5 +214,5 @@ export function useTelemetry(): Telemetry {
   const send = useCallback((command: Command) => link.current?.send(command), []);
 
   const status: Status = silent || !frame ? 'offline' : !frame.sim ? 'waiting' : frame.live ? 'live' : 'parked';
-  return { client, frame, session, theme, status, feed, setFeed, send };
+  return { client, frame, session, theme, leds, status, feed, setFeed, send };
 }

@@ -98,6 +98,17 @@ Asleep, the backlight is turned down through `client.hardware`, and three things
 
 With no device attached (the dev server, `?demo`) there is no backlight to turn down, so the sleep screen draws its mark fainter instead.
 
+It also follows Az Dashboard's LEDs (2026-12-16, the user: "so that the lap timer can follow suit"). Az Dashboard writes
+`asleep`, `sleptAt` and `wokeAt` into the same `theme.json` as the wheel theme; see its `docs/leds.md`, "Shared with
+other apps".
+
+- The extension sends each turn once, as a `LedTurn`, and only within ten seconds of its stamp. It shares the PC's clock
+  with Az Dashboard, so the stamps can be trusted there and not on the device.
+- A turn the screen was not listening for (demo laps, another app in front, the link down, a reload) is never sent
+  later, and hello does not carry it. Following a sleep heard late blacked the screen the moment someone pressed Back
+  out of demo laps. The screen's own three minutes cover those cases.
+- A sleep is followed only when the screen would be allowed to sleep anyway (no sim, no demo laps); a wake always is.
+
 ## Restarting a stuck link
 
 `src/restart.ts` restarts the Car Thing when nothing has been heard from the PC for two minutes. The user's Car Thing
@@ -157,6 +168,7 @@ the background and lines, the delta, or both, as the Display page's Wheel theme 
   the wheel's colours laid across the screen as they come (one stripe per led).
 - Unlit lamps use `lamp-off`, not `edge`: the theme colours lines and edges, and an unlit lamp in a colour looks lit.
 - `?theme=800080,ff0000,ff8c00` stands in for a theme in the browser.
+- The same file carries the LEDs' sleep, which the screen follows (see Sleep).
 
 ## Versions and publishing
 

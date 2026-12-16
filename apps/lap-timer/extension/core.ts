@@ -1,5 +1,6 @@
 import { LapEngine, type Reference } from '../src/shared/engine.ts';
 import {
+  lastLedTurn,
   NO_THEME,
   parseTheme,
   sameTheme,
@@ -16,6 +17,9 @@ const LIVE_FRAME_MS = 33;
 const IDLE_FRAME_MS = 1000;
 const GONE_AFTER_MS = 3000;
 const THEME_EVERY_MS = 500;
+// a turn of the leds older than this, by az dashboard's stamp on the same pc clock, happened while the screen was not
+// listening (demo laps, another app, the link down) and is left to the screen's own sleep timer
+const LED_TURN_FRESH_MS = 10_000;
 
 export interface RuntimeHost {
   log: Log;
@@ -26,7 +30,7 @@ export interface RuntimeHost {
   loadBest(key: string): Reference | null;
   saveBest(key: string, best: Reference | null): void;
   saveRefMode(mode: RefMode): void;
-  /** the PC's colour theme as Az Dashboard writes it, null when there is none */
+  /** the PC's colour theme and LED sleep as Az Dashboard writes them, null when there is none */
   readTheme(): string | null;
 }
 
@@ -40,6 +44,8 @@ export class Runtime {
   private sessionDirty = false;
   private theme: Theme = NO_THEME;
   private themeDirty = false;
+  private ledTurnSeen: string | null = null;
+  private ledTurn: { asleep: boolean; at: number } | null = null;
   private themeReadAt = -Infinity;
 
   constructor(
@@ -100,10 +106,17 @@ export class Runtime {
 
     if (now - this.themeReadAt >= THEME_EVERY_MS) {
       this.themeReadAt = now;
-      const theme = parseTheme(this.host.readTheme());
+      const file = this.host.readTheme();
+      const theme = parseTheme(file);
       if (!sameTheme(theme, this.theme)) {
         this.theme = theme;
         this.themeDirty = true;
+      }
+      const turn = lastLedTurn(file);
+      const seen = turn && `${turn.asleep} ${turn.stamp}`;
+      if (turn && seen !== this.ledTurnSeen) {
+        this.ledTurnSeen = seen;
+        this.ledTurn = turn;
       }
     }
 
@@ -115,6 +128,11 @@ export class Runtime {
     if (this.themeDirty) {
       this.themeDirty = false;
       this.host.emit(this.theme);
+    }
+    if (this.ledTurn) {
+      const { asleep, at } = this.ledTurn;
+      this.ledTurn = null;
+      if (Math.abs(Date.now() - at) < LED_TURN_FRESH_MS) this.host.emit({ t: 'leds', asleep });
     }
     const frame = this.engine.frame();
     if (now - this.lastFrameAt >= (frame.live ? LIVE_FRAME_MS : IDLE_FRAME_MS)) {

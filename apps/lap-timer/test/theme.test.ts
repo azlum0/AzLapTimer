@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Runtime } from '../extension/core.ts';
-import { NO_THEME, parseTheme, type Outbound } from '../src/shared/protocol.ts';
+import { lastLedTurn, NO_THEME, parseTheme, type Outbound } from '../src/shared/protocol.ts';
 import { coloursInUse, smoothStops, themePalette } from '../src/colours.ts';
 import type { Scheme } from '../src/settings.ts';
 
@@ -16,6 +16,34 @@ describe('parseTheme', () => {
   test('anything else is no theme', () => {
     for (const text of [null, '', 'nope', '{}', '{"stops":[]}', '{"stops":["red"]}', '{"stops":["#12345"]}', '[1]'])
       expect(parseTheme(text)).toEqual(NO_THEME);
+  });
+});
+
+describe('lastLedTurn', () => {
+  const colours = '"stops":["#FF00D4","#00E5FF"],"zones":true,"wheel":true';
+
+  test("reads the latest turn in Az Dashboard's file, by the stamp that goes with it", () => {
+    const asleep = `{${colours},"asleep":true,"sleptAt":"2026-12-16T21:04:11.1234567+11:00","wokeAt":null}`;
+    expect(lastLedTurn(asleep)).toEqual({
+      asleep: true,
+      stamp: '2026-12-16T21:04:11.1234567+11:00',
+      at: Date.UTC(2026, 11, 16, 10, 4, 11, 123),
+    });
+    const awake = `{${colours},"asleep":false,"sleptAt":"2026-12-16T21:04:11+11:00","wokeAt":"2026-12-16T21:30:00+11:00"}`;
+    expect(lastLedTurn(awake)?.stamp).toBe('2026-12-16T21:30:00+11:00');
+    // the colours are read the same with the sleep beside them
+    expect(parseTheme(asleep).stops).toEqual(['#ff00d4', '#00e5ff']);
+  });
+
+  test('no turn yet, a file from before them, or a stamp that is not a time, is none', () => {
+    for (const text of [
+      null,
+      'nope',
+      `{${colours}}`,
+      `{${colours},"asleep":false,"sleptAt":null,"wokeAt":null}`,
+      `{${colours},"asleep":true,"sleptAt":"soon","wokeAt":null}`,
+    ])
+      expect(lastLedTurn(text)).toBeNull();
   });
 });
 
@@ -100,6 +128,54 @@ describe('Runtime', () => {
     runtime.command({ t: 'hello' }, message => void replies.push(message));
     runtime.stop();
     expect(replies.filter(message => message.t === 'theme')).toEqual([themes().at(-1)]);
+  });
+});
+
+describe('Runtime LED turns', () => {
+  test('sends each turn once as it happens, and never one heard late', async () => {
+    const colours = '"stops":["#ff00d4","#00e5ff"],"zones":true,"wheel":true';
+    const file = (asleep: boolean, at: Date) =>
+      `{${colours},"asleep":${asleep},"sleptAt":"${at.toISOString()}","wokeAt":"${at.toISOString()}"}`;
+    // asleep since a minute ago, as when the extension starts or the screen comes back to the app
+    let text: string | null = file(true, new Date(Date.now() - 60_000));
+    const sent: Outbound[] = [];
+    const runtime = new Runtime(
+      {
+        log() {},
+        emit: message => void sent.push(message),
+        watched: () => true,
+        loadBest: () => null,
+        saveBest() {},
+        saveRefMode() {},
+        readTheme: () => text,
+      },
+      [],
+    );
+    const turns = () => sent.filter(message => message.t === 'leds');
+
+    runtime.start();
+    await Bun.sleep(50);
+    expect(turns()).toEqual([]);
+
+    text = file(false, new Date());
+    await Bun.sleep(650);
+    expect(turns()).toEqual([{ t: 'leds', asleep: false }]);
+
+    text = file(true, new Date());
+    await Bun.sleep(1200);
+    // once, though the file is read again and again
+    expect(turns()).toEqual([
+      { t: 'leds', asleep: false },
+      { t: 'leds', asleep: true },
+    ]);
+    // a turn changes nothing about the colours, so the screen is not sent them again
+    expect(sent.filter(message => message.t === 'theme')).toHaveLength(1);
+
+    // a screen saying hello is not told of the leds: a turn it missed is not one to follow
+    const replies: Outbound[] = [];
+    runtime.command({ t: 'hello' }, message => void replies.push(message));
+    runtime.stop();
+    expect(replies.filter(message => message.t === 'leds')).toEqual([]);
   });
 });
 

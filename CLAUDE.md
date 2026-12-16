@@ -143,7 +143,7 @@ half a second up. A drawing stays until the delta is clearly into the next, so i
 
 The user's AzDashboards SimHub plugin (`E:\AzDashboards`, `docs/leds.md`) writes the LED theme it shows, usually the
 wheel's own colours from ATSR Hub, to `%LOCALAPPDATA%\AzDashboard\theme.json`. Only SimHub can see the wheel's colours,
-hence the file. `extension/theme.ts` reads it every two seconds and sends a `Theme` message; `src/colours.ts` puts it on
+hence the file. `extension/theme.ts` reads it twice a second and sends a `Theme` message; `src/colours.ts` puts it on
 the background and lines, the delta, or both, as the Display page's Wheel theme says.
 
 - The wheel is lit symmetrically, so the theme starts and ends on the same colour. The delta takes the first stop for

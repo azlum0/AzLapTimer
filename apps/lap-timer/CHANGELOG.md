@@ -1,5 +1,9 @@
 # lap-timer
 
+## 0.18.2
+
+The lap timer picks up a new wheel theme within half a second, instead of up to two seconds.
+
 ## 0.18.1
 
 With the wheel theme on the background, every moving background now draws in your wheel's colours itself, each colour once, instead of having a colour laid over it. A plain background stays plain. Backgrounds hold their full frame rate with the theme on, and unlit Racelogic lamps stay grey instead of taking the theme's colour.
